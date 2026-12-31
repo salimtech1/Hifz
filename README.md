@@ -2,6 +2,20 @@
 
 A quiet, mobile-first Qur'an memorization companion, built as a static website by Salim Lenbay.
 
+**[Open the live website →](https://salimtech1.github.io/Hifz/)**
+
+## Screenshots
+
+### Desktop — study an ayah
+
+![Hifz desktop view: Al-Ikhlas with surah selection and cover-text practice](docs/screenshots/desktop.png)
+
+### Mobile — the same practice experience
+
+<img src="docs/screenshots/mobile.png" width="340" alt="Hifz narrow-screen mobile layout, with Arabic text and practice controls">
+
+## Features
+
 * Study Al-Fatihah and all of Juz' Amma (38 surahs).
 * Read, cover, recite, reveal and self-check. No microphone or automatic judging.
 * Review difficult ayahs after ten minutes and remembered ayahs at increasing intervals.
