@@ -1,37 +1,33 @@
 import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
-class Element {
-  constructor(){this.hidden=false;this.children=[];this.style={};this.classList={toggle(){}};this.textContent=''}
-  append(...children){this.children.push(...children)}replaceChildren(){this.children=[]}setAttribute(){}addEventListener(name,fn){this[name]=fn}
-}
-const els=new Map(); const get=id=>els.get(id)||els.set(id,new Element()).get(id);
-global.document={getElementById:get,createElement:()=>new Element()};
-let state={};
-global.localStorage={getItem:k=>state[k]||null,setItem:(k,v)=>state[k]=v};
-const source=await fs.readFile(new URL('./tanzil-uthmani.txt',import.meta.url),'utf8');
-const lines=source.split(/\r?\n/).filter(l=>/^\d+\|\d+\|/u.test(l));
-assert.equal(lines.length,6236);
-assert.match(source,/CHANGING IT IS NOT ALLOWED/);
-const verses=new Map(lines.map(l=>{let [s,a,v]=l.split('|');return [s+':'+a,v]}));
-global.fetch=async()=>({ok:true,text:async()=>source});
-await import('./app.js');
-assert.equal(get('surah').children.length,38);
-assert.equal(get('position').textContent,'Ayah 1 / 4');
-assert.equal(get('preface').textContent,verses.get('1:1'));
-assert.equal(get('preface').textContent+' '+get('arabic').textContent,verses.get('112:1'));
-get('cover').onclick();assert(get('arabic').hidden);
-get('reveal').onclick();assert(!get('arabic').hidden);
-get('good').onclick();
-assert.equal(get('known').textContent,1);
-assert(JSON.parse(state['hifz.practice.v1']).progress['112:1'].due>Date.now());
-get('next').onclick();assert.equal(get('arabic').textContent,verses.get('112:2'));
-get('surah').value='1';get('surah').onchange();assert.equal(get('arabic').textContent,verses.get('1:1'));assert(get('preface').hidden);
-let saved=JSON.parse(state['hifz.practice.v1']);saved.progress['112:1'].due=Date.now()-1;
-state['hifz.practice.v1']=JSON.stringify(saved);
-await import('./app.js?reload');
-get('reviewTab').onclick();assert.equal(get('queue').children.length,1);
-get('queue').children[0].children[1].click();assert(get('arabic').hidden);
-get('reveal').onclick();get('again').onclick();get('reviewTab').onclick();
-assert.equal(get('queue').children.length,0);
-assert.equal(JSON.parse(state['hifz.practice.v1']).progress['112:1'].level,0);
-console.log('PASS: exact source 6236 verses; 38 selectable surahs; preface preserved; reveal, review schedule and local persistence.');
+import {createHash} from 'node:crypto';
+import {DATA_HASH,parseQuran,splitVerse,audioURL,compareWords,assessment,KEY} from './core.mjs';
+const source=await fs.readFile(new URL('./tanzil-uthmani.txt',import.meta.url));
+assert.equal(createHash('sha256').update(source).digest('hex'),DATA_HASH);
+const meta=JSON.parse(await fs.readFile(new URL('./surahs.json',import.meta.url),'utf8'));
+const chapters=parseQuran(source.toString('utf8'),meta);
+assert.equal(chapters.size,114);
+assert.equal([...chapters.values()].flat().length,6236);
+const basmala=chapters.get(1)[0].text;
+for(const verses of chapters.values())for(const v of verses){const p=splitVerse(v,basmala);assert.equal(p.preface?p.preface+' '+p.text:p.text,v.text)}
+assert.equal(chapters.get(2).length,286);
+assert.equal(chapters.get(9)[0].text,splitVerse(chapters.get(9)[0],basmala).text);
+assert.equal(chapters.get(112)[0].number,6222);
+assert.equal(chapters.get(2)[254].number,262);
+assert.equal(audioURL(6222),'https://cdn.islamic.network/quran/audio/128/ar.alafasy/6222.mp3');
+assert.equal(chapters.get(114)[5].number,6236);
+assert.throws(()=>audioURL(0));
+assert.throws(()=>audioURL(4,'bad'));
+let v=splitVerse(chapters.get(112)[0],basmala);
+assert.equal(compareWords(v.text,'قل هو الله أحد').exact,true);
+assert.equal(compareWords(v.text,'بسم الله الرحمن الرحيم قل هو الله أحد',v.preface).exact,true);
+assert.equal(compareWords(v.text,'قل الله أحد').matched,3);
+assert.equal(compareWords(v.text,'هو قل الله أحد').exact,false);
+assert.equal(compareWords('قَلَمٌ وَكِتَابٌ','قلم وكتاب').exact,true);
+assert.equal(compareWords('قلم وكتاب','كتاب قلم').exact,false);
+assert.equal(compareWords('قلم وكتاب','').matched,0);
+assert.deepEqual(assessment(0,false,0),{level:0,due:600000});
+assert.deepEqual(assessment(0,true,0),{level:1,due:86400000});
+assert.equal(assessment(3,true,0).due,14*86400000);
+assert.equal(KEY,'hifz.practice.v1');
+console.log('PASS: unchanged Tanzil source, all 114 chapter counts, 6236 ayahs, preserved preface, audio mapping, normalization, ordered transcript comparison, legacy progress key and review intervals.');
